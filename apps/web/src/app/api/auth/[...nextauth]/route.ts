@@ -37,6 +37,15 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
+    async redirect({ url, baseUrl }) {
+      const origin = new URL(baseUrl).origin;
+      try {
+        const target = new URL(url, origin);
+        return target.origin === origin ? target.href : origin + '/login';
+      } catch {
+        return origin + '/login';
+      }
+    },
     async jwt({ token, user }) {
       if (user) {
         token.accessToken = (user as any).accessToken;
@@ -66,6 +75,11 @@ export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET || 'fallback_secret_for_dev',
 };
 
+// The canonical public URL must be set before NextAuth resolves its own routes.
+const publicOrigin = process.env.NEXT_PUBLIC_APP_URL;
+if (publicOrigin && (!process.env.NEXTAUTH_URL || (process.env.NEXTAUTH_URL.startsWith('http://localhost:') && publicOrigin.startsWith('https://')))) {
+  process.env.NEXTAUTH_URL = new URL(publicOrigin).origin;
+}
 const handler = NextAuth(authOptions);
 
 export { handler as GET, handler as POST };

@@ -20,7 +20,6 @@ import {
   Activity
 } from "lucide-react";
 import { BRAND } from "@/lib/brand";
-import { API_URL } from "@/lib/api";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -110,37 +109,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="w-20 h-20 bg-red-500/10 text-red-500 flex items-center justify-center rounded-2xl mb-8 border border-red-500/20">
               <Shield className="w-10 h-10" />
             </div>
-            <h2 className="text-3xl font-heading font-bold text-white mb-4">System Locked</h2>
+            <h2 className="text-3xl font-heading font-bold text-white mb-4">
+              Your 30-day trial has ended
+            </h2>
             <p className="text-slate-400 mb-8 text-base leading-relaxed">
-              Your 30-day evaluation phase has concluded. Activate your core systems for <strong className="text-white">$10/month</strong> to restore full commerce automation.
+              Contact DropRoute support to activate your subscription. Once your account is active, sign in again.
             </p>
-            <button 
-              onClick={async () => {
-                try {
-                  await fetch(`${API_URL}/api/account/mock-pay`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email: session?.user?.email })
-                  });
-                  alert('Authorization successful! Rebooting systems...');
-                  signOut();
-                } catch (e) {
-                  alert('Authorization failed');
-                }
-              }}
+            <a
+              href="mailto:saaim62@gmail.com?subject=DropRoute%20subscription"
               className="w-full btn-primary flex items-center justify-center gap-3 py-4 text-lg"
             >
-              <Zap className="w-5 h-5" />
-              Authorize Payment
-            </button>
-            <button 
+              Contact support
+            </a>
+            <button
               onClick={async () => {
-                await signOut({ redirect: false });
-                window.location.href = "/login";
+                await signOut({ redirect: false, callbackUrl: '/login' });
+                window.location.replace('/login');
               }}
-              className="mt-6 text-slate-500 hover:text-white text-sm transition-colors cursor-pointer"
+              className="mt-6 text-slate-400 hover:text-white text-sm transition-colors cursor-pointer"
             >
-              Terminate Session
+              Sign out and return to login
             </button>
           </motion.div>
         </div>
@@ -238,7 +226,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <button
             onClick={async () => {
-              await signOut({ redirect: false });
+              await signOut({ redirect: false, callbackUrl: '/login' });
               window.location.href = "/login";
             }}
             className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-red-500/10 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-colors text-sm font-medium border border-red-500/10 hover:border-red-500/30 cursor-pointer"

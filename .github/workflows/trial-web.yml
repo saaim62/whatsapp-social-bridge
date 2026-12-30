@@ -1,0 +1,92 @@
+name: DropRoute trial redirect
+on:
+  push:
+    branches: [fix/droproute-trial-redirect]
+permissions:
+  contents: read
+concurrency: droproute-web-release
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_PUBLIC_APP_URL: https://droproute.duckdns.org
+      NEXTAUTH_URL: https://droproute.duckdns.org
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            apps/web
+            apps/api/package.json
+            package.json
+            package-lock.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund -w web --include-workspace-root
+      - run: npm run build -w web
+      - name: Verify public auth URLs before release
+        run: |
+          set -euo pipefail
+          cd apps/web
+          NEXTAUTH_SECRET="$(openssl rand -hex 32)" node ../../node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3800 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:3800/api/auth/providers | node -e 'const a=JSON.parse(require("fs").readFileSync(0)).credentials;for(const url of [a.signinUrl,a.callbackUrl]) if(new URL(url).origin!==process.env.NEXTAUTH_URL) process.exit(1)'
+          curl -fsS -o /dev/null http://127.0.0.1:3800/login
+          tar --exclude=.next/cache -czf ../../web.tar.gz .next
+          cd ../..
+          sha256sum web.tar.gz > web.sha256
+      - name: Transfer only the verified web build
+        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: saaim62
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          source: web.tar.gz,web.sha256
+          target: ~/whatsapp-social-bridge/.web-release-${{ github.sha }}
+      - name: Restart only DropRoute web and check its public address
+        uses: appleboy/ssh-action@2ead5e36573f08b82fbfce1504f1a4b05a647c6f
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: saaim62
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            set -eo pipefail
+            export NVM_DIR="$HOME/.nvm"
+            if [ -s "$NVM_DIR/nvm.sh" ]; then . "$NVM_DIR/nvm.sh"; fi
+            cd ~/whatsapp-social-bridge
+            dir="$PWD/.web-release-${{ github.sha }}"
+            cd "$dir"
+            sha256sum -c web.sha256
+            tar -xzf web.tar.gz
+            test -s .next/BUILD_ID
+            cd ../apps/web
+            test -f .next/BUILD_ID
+            name=whatsapp-web
+            if ! pm2 describe "$name" >/dev/null 2>&1; then name=whatsapp-bridge-web; fi
+            pm2 describe "$name" >/dev/null
+            test ! -e "$dir/previous"
+            mv .next "$dir/previous"
+            rollback() {
+              trap - ERR
+              if [ -d .next ]; then mv .next "$dir/failed"; fi
+              mv "$dir/previous" .next
+              pm2 restart "$name"
+              exit 1
+            }
+            trap rollback ERR
+            mv "$dir/.next" .next
+            export NEXTAUTH_URL=https://droproute.duckdns.org
+            export NEXT_PUBLIC_APP_URL="$NEXTAUTH_URL"
+            pm2 restart "$name" --update-env
+            sleep 3
+            curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/api/auth/providers | node -e 'const a=JSON.parse(require("fs").readFileSync(0)).credentials;for(const url of [a.signinUrl,a.callbackUrl]) if(new URL(url).origin!==process.env.NEXTAUTH_URL) process.exit(1)'
+            curl -fsS -o /dev/null http://127.0.0.1:3000/login
+            pm2 save
+            trap - ERR
+      - name: Verify live sign-in
+        run: |
+          curl -fsS https://droproute.duckdns.org/api/auth/providers | node -e 'const a=JSON.parse(require("fs").readFileSync(0)).credentials;for(const url of [a.signinUrl,a.callbackUrl]) if(new URL(url).origin!==process.env.NEXTAUTH_URL) process.exit(1)'

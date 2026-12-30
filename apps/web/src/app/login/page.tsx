@@ -23,14 +23,15 @@ export default function LoginPage() {
     
     const res = await signIn('credentials', {
       redirect: false,
+      callbackUrl: '/',
       email,
       password,
     });
 
     setLoading(false);
 
-    if (res?.error) {
-      setError(res.error);
+    if (!res?.ok || res.error) {
+      setError(res?.error || 'Sign-in failed. Please try again.');
     } else {
       router.push('/');
     }
