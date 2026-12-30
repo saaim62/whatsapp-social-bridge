@@ -42,7 +42,8 @@ jobs:
       - name: Transfer only the verified web build
         uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345
         with:
-          host: ${{ secrets.SERVER_IP }}
+          host: droproute.duckdns.org
+          fingerprint: SHA256:ARUBeVYmGya6cQSKe02tF/tDWwZk3TPDj4sbCkJbJj0
           username: saaim62
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           source: web.tar.gz,web.sha256
@@ -50,7 +51,8 @@ jobs:
       - name: Restart only DropRoute web and check its public address
         uses: appleboy/ssh-action@2ead5e36573f08b82fbfce1504f1a4b05a647c6f
         with:
-          host: ${{ secrets.SERVER_IP }}
+          host: droproute.duckdns.org
+          fingerprint: SHA256:ARUBeVYmGya6cQSKe02tF/tDWwZk3TPDj4sbCkJbJj0
           username: saaim62
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
